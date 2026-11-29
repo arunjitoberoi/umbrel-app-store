@@ -1,0 +1,148 @@
+version: '3.7'
+
+# Every app on umbrelOS shares one Docker network, where a bare service name such as
+# `postgres` resolves to the containers of several apps. Services are therefore addressed
+# by container name: arunjit-polaris_<service>_1.
+#
+# The files in secrets/ hold the origins and every secret that is not derived from the
+# device. They are installed once and an update never replaces them. A container gets
+# only the file it needs: origin.env (APP_URL, API_URL), polaris.env (the app secrets),
+# tunnel.env (TUNNEL_TOKEN).
+
+x-server: &server
+  restart: on-failure
+  env_file:
+    - ${APP_DATA_DIR}/secrets/origin.env
+    - ${APP_DATA_DIR}/secrets/polaris.env
+
+x-server-env: &server-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://polaris:${APP_SEED}@arunjit-polaris_postgres_1:5432/polaris
+  STORAGE_DIR: /data/files
+
+services:
+  # The tile opens port 8081 of caddy, which redirects to APP_URL. Umbrel adds no login:
+  # the redirect holds no data, and Polaris has its own.
+  app_proxy:
+    environment:
+      APP_HOST: arunjit-polaris_caddy_1
+      APP_PORT: 8081
+      PROXY_AUTH_ADD: 'false'
+
+  # One origin for web and api: /api and /public/reviews go to the api, the rest to web.
+  caddy:
+    image: caddy:2-alpine
+    restart: on-failure
+    env_file: ${APP_DATA_DIR}/secrets/origin.env
+    volumes:
+      - ${APP_DATA_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro
+
+  # The public hostnames of the tunnel point at http://arunjit-polaris_caddy_1:8080.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: on-failure
+    env_file: ${APP_DATA_DIR}/secrets/tunnel.env
+    command: tunnel --no-autoupdate run
+
+  postgres:
+    image: postgres:17-alpine
+    restart: on-failure
+    environment:
+      POSTGRES_USER: polaris
+      POSTGRES_PASSWORD: ${APP_SEED}
+      POSTGRES_DB: polaris
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U polaris -d polaris']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: dumps the database and applies the migrations, then exits.
+  migrate:
+    image: localhost:5050/arunjitoberoi/polaris-api:0eebf5c
+    restart: 'no'
+    command: ['bun', 'run', 'packages/db/src/migrate.ts']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://polaris:${APP_SEED}@arunjit-polaris_postgres_1:5432/polaris
+    volumes:
+      - ${APP_DATA_DIR}/data/db-backups:/backups
+
+  api:
+    <<: *server
+    image: localhost:5050/arunjitoberoi/polaris-api:0eebf5c
+    command: ['bun', 'run', 'apps/api/src/index.ts']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *server-env
+      API_PORT: 3000
+      # Cloudflare sets it. Caddy replaces X-Forwarded-For with the tunnel's address.
+      CLIENT_IP_HEADER: cf-connecting-ip
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/data/files
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *server
+    image: localhost:5050/arunjitoberoi/polaris-worker:0eebf5c
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *server-env
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/data/files
+
+  # Must stay at one container: it uses Telegram long polling.
+  bot:
+    <<: *server
+    image: localhost:5050/arunjitoberoi/polaris-bot:0eebf5c
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *server-env
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/data/files
+
+  # Must stay at one container: WhatsApp allows one session per linked device.
+  whatsapp:
+    <<: *server
+    image: localhost:5050/arunjitoberoi/polaris-whatsapp:0eebf5c
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *server-env
+      WHATSAPP_AUTH_DIR: /data/whatsapp-auth
+    volumes:
+      - ${APP_DATA_DIR}/data/whatsapp-auth:/data/whatsapp-auth
+
+  web:
+    restart: on-failure
+    env_file: ${APP_DATA_DIR}/secrets/origin.env
+    image: localhost:5050/arunjitoberoi/polaris-web:0eebf5c
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+      SERVICE_URL_API: http://arunjit-polaris_api_1:3000
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3001/login']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

@@ -1,0 +1,29 @@
+manifestVersion: 1
+id: arunjit-polaris
+storage:
+  dataRoot: data
+category: files
+name: Polaris
+version: '2026.11.29-0eebf5c'
+tagline: Projects, clients, reviews and invoices
+description: >-
+  Polaris is served on the public URL set as APP_URL, through a Cloudflare Tunnel. The
+  tile opens that URL.
+
+
+  The images are pulled through the GHCR Mirror app, which must be installed and running
+  first. After the install, fill in the files in secrets/ in the app data and restart the app.
+releaseNotes: ''
+developer: Arunjit Oberoi
+website: https://github.com/arunjitoberoi/umbrel-app-store
+dependencies:
+  - arunjit-registry
+repo: https://github.com/arunjitoberoi/umbrel-app-store
+support: https://github.com/arunjitoberoi/umbrel-app-store
+port: 3411
+gallery: []
+path: ''
+defaultUsername: ''
+defaultPassword: ''
+backupIgnore:
+  - data/db-backups/*

@@ -1,0 +1,28 @@
+manifestVersion: 1
+id: arunjit-registry
+storage:
+  dataRoot: data
+category: developer
+name: GHCR Mirror
+version: '2'
+tagline: Serves private GHCR images to umbrelOS
+description: >-
+  umbrelOS pulls app images without registry credentials. This registry holds a
+  read-only GitHub token and serves ghcr.io images on 127.0.0.1:5050, so an app can
+  run private images.
+
+
+  After the install, put the token in secrets/ghcr.env in the app data and restart the app.
+releaseNotes: ''
+developer: Arunjit Oberoi
+website: https://github.com/arunjitoberoi/umbrel-app-store
+dependencies: []
+repo: https://github.com/arunjitoberoi/umbrel-app-store
+support: https://github.com/arunjitoberoi/umbrel-app-store
+port: 5051
+gallery: []
+path: /v2/_catalog
+defaultUsername: ''
+defaultPassword: ''
+backupIgnore:
+  - data/registry/*

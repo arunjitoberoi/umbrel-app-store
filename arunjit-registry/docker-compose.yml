@@ -1,0 +1,20 @@
+version: '3.7'
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: arunjit-registry_registry_1
+      APP_PORT: 5000
+
+  registry:
+    image: registry:2
+    restart: on-failure
+    # REGISTRY_PROXY_USERNAME and REGISTRY_PROXY_PASSWORD.
+    env_file: ${APP_DATA_DIR}/secrets/ghcr.env
+    environment:
+      REGISTRY_PROXY_REMOTEURL: https://ghcr.io
+    # Loopback only: the Docker daemon on the host is the one client.
+    ports:
+      - '127.0.0.1:5050:5000'
+    volumes:
+      - ${APP_DATA_DIR}/data/registry:/var/lib/registry
