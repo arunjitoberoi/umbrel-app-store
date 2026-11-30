@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: files
 name: Polaris
-version: '2026.11.30-f0845ed'
+version: '2026.11.30-cfb79b6'
 tagline: Projects, clients, reviews and invoices
 description: >-
   Polaris is served on the public URL set as APP_URL, through a Cloudflare Tunnel. The
