@@ -61,7 +61,7 @@ services:
 
   # One-shot: dumps the database and applies the migrations, then exits.
   migrate:
-    image: localhost:5050/arunjitoberoi/polaris-api:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-api:d58ff1c
     restart: 'no'
     command: ['bun', 'run', 'packages/db/src/migrate.ts']
     depends_on:
@@ -74,7 +74,7 @@ services:
 
   api:
     <<: *server
-    image: localhost:5050/arunjitoberoi/polaris-api:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-api:d58ff1c
     command: ['bun', 'run', 'apps/api/src/index.ts']
     depends_on:
       migrate:
@@ -95,7 +95,7 @@ services:
 
   worker:
     <<: *server
-    image: localhost:5050/arunjitoberoi/polaris-worker:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-worker:d58ff1c
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -107,7 +107,7 @@ services:
   # Must stay at one container: it uses Telegram long polling.
   bot:
     <<: *server
-    image: localhost:5050/arunjitoberoi/polaris-bot:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-bot:d58ff1c
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -119,7 +119,7 @@ services:
   # Must stay at one container: WhatsApp allows one session per linked device.
   whatsapp:
     <<: *server
-    image: localhost:5050/arunjitoberoi/polaris-whatsapp:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-whatsapp:d58ff1c
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -132,7 +132,7 @@ services:
   web:
     restart: on-failure
     env_file: ${APP_DATA_DIR}/secrets/origin.env
-    image: localhost:5050/arunjitoberoi/polaris-web:0eebf5c
+    image: localhost:5050/arunjitoberoi/polaris-web:d58ff1c
     depends_on:
       - api
     environment:
